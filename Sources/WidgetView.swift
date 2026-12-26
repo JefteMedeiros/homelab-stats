@@ -20,9 +20,12 @@ struct WidgetView: View {
         }
         .padding(Frame.padding)
         .frame(width: Frame.size.width, height: Frame.size.height)
-        .glassEffect(.regular, in: Frame.shape)
+        // Glass ignores how dark its own tint is, so this layer is what darkens it.
+        .background(.black.opacity(0.6))
+        .glassEffect(.clear, in: Frame.shape)
         // Glass draws a dark line around its shape, which Apple's widgets don't have.
         .clipShape(Frame.shape)
+        .environment(\.colorScheme, .dark)
     }
 
     private var header: some View {
@@ -35,7 +38,7 @@ struct WidgetView: View {
             Spacer()
             Text(monitor.isOnline ? (monitor.health?.uptime ?? "") : "Offline")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.label)
         }
         .lineLimit(1)
     }
@@ -63,7 +66,7 @@ struct WidgetView: View {
         } else {
             Text(offlineMessage)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.label)
                 .lineLimit(1)
                 .help(monitor.errorMessage ?? "")
         }
@@ -95,7 +98,7 @@ private struct RingView: View {
             .frame(width: 54, height: 54)
             Text(metric.id)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.label)
         }
         .help(metric.detail)
         .accessibilityElement(children: .ignore)
@@ -113,7 +116,7 @@ private struct FactView: View {
         }
         .font(.system(size: 11, weight: .medium))
         .lineLimit(1)
-        .foregroundStyle(fact.level > .normal ? fact.level.color : Color.secondary)
+        .foregroundStyle(fact.level > .normal ? fact.level.color : .label)
         .help(fact.detail)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fact.detail)
@@ -131,6 +134,11 @@ private extension Metric {
     static let placeholders = ["Temp", "CPU", "Memory", "Storage"].map {
         Metric($0, value: nil, unit: "", warning: 0, critical: 0, detail: "Waiting for the server")
     }
+}
+
+private extension Color {
+    /// The small text. The system's secondary color is too dim on dark glass.
+    static let label = Color.primary.opacity(0.7)
 }
 
 private extension Level {
