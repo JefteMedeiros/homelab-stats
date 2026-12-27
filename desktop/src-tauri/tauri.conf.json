@@ -16,11 +16,13 @@
         "title": "Homelab Stats",
         "width": 344,
         "height": 164,
-        "resizable": false,
+        "minWidth": 344,
+        "minHeight": 164,
+        "maxWidth": 344,
+        "maxHeight": 164,
         "decorations": false,
         "transparent": true,
         "shadow": false,
-        "alwaysOnBottom": true,
         "visibleOnAllWorkspaces": true,
         "skipTaskbar": true
       }
