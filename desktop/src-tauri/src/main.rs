@@ -1,20 +1,76 @@
+mod collector;
 mod ssh;
 
 use serde_json::Value;
-use tauri::{Manager, State, WindowEvent};
+use std::{fs, path::PathBuf};
+use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
-/// The server to read, as USER@HOST or a name from ~/.ssh/config.
-struct Host(String);
+/// The files this widget keeps: its SSH key, and the server's address after the setup.
+struct Files {
+    key: PathBuf,
+    server: PathBuf,
+}
+
+impl Files {
+    fn new(app: &AppHandle) -> Result<Self, String> {
+        let folder = app.path().app_config_dir().map_err(|e| e.to_string())?;
+        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        Ok(Self { key: folder.join("id_ed25519"), server: folder.join("server") })
+    }
+}
 
 #[tauri::command]
-async fn read_report(host: State<'_, Host>) -> Result<Value, String> {
-    let output = ssh::read_report(&host.0).await?;
-    serde_json::from_slice(&output)
-        .map_err(|_| "The server sent a report this widget can't read".into())
+fn server(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(fs::read_to_string(Files::new(&app)?.server).ok())
+}
+
+/// Sets up the server, as USER@HOST or a name from ~/.ssh/config. The password is never saved.
+/// Returns false, and doesn't finish, if the server still needs the collector.
+#[tauri::command]
+async fn connect(app: AppHandle, window: WebviewWindow, host: String, password: String) -> Result<bool, String> {
+    let files = Files::new(&app)?;
+    ssh::create_key(&files.key).await?;
+    ssh::install_key(&host, &password, &files.key).await?;
+    match ssh::read_report(&host, &files.key).await {
+        Err(error) if error == ssh::NO_COLLECTOR => return Ok(false),
+        result => result?,
+    };
+    fs::write(&files.server, &host).map_err(|e| e.to_string())?;
+
+    if !tauri::is_dev() {
+        app.autolaunch().enable().map_err(|e| e.to_string())?;
+    }
+    window.set_always_on_bottom(true).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+async fn install_collector(host: String, password: String) -> Result<(), String> {
+    ssh::install_collector(&host, &password).await
+}
+
+#[tauri::command]
+async fn read_report(app: AppHandle) -> Result<Value, String> {
+    let files = Files::new(&app)?;
+    let host = fs::read_to_string(&files.server).map_err(|e| e.to_string())?;
+    let output = ssh::read_report(&host, &files.key).await?;
+    serde_json::from_slice(&output).map_err(|_| "The server sent a report this widget can't read".into())
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
 }
 
 fn main() {
+    // During the setup, ssh runs this program again to ask for the password.
+    if let Ok(password) = std::env::var(ssh::PASSWORD_VARIABLE) {
+        println!("{password}");
+        return;
+    }
+
     // Wayland doesn't let an app place its window or keep it below the others. X11 does,
     // and both GNOME and KDE run X11 apps on Wayland.
     // SAFETY: nothing else is running yet that could read the environment.
@@ -23,15 +79,18 @@ fn main() {
         std::env::set_var("GDK_BACKEND", "x11");
     }
 
-    let Ok(host) = std::env::var("HOMELAB_HOST") else {
-        eprintln!("Set HOMELAB_HOST to the server, such as HOMELAB_HOST=user@server");
-        std::process::exit(1);
-    };
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::POSITION).build())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .setup(|app| {
-            // Tauri ignores alwaysOnBottom in its config file, because it then applies alwaysOnTop.
-            app.get_webview_window("main").unwrap().set_always_on_bottom(true)?;
+            // Keeps the widget out of the Dock.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+            // The setup is a normal window, so that it opens above the others. Tauri ignores alwaysOnBottom
+            // in its config file, because it then applies alwaysOnTop.
+            let is_set_up = Files::new(app.handle())?.server.exists();
+            app.get_webview_window("main").unwrap().set_always_on_bottom(is_set_up)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -40,8 +99,7 @@ fn main() {
                 let _ = window.app_handle().save_window_state(StateFlags::POSITION);
             }
         })
-        .manage(Host(host))
-        .invoke_handler(tauri::generate_handler![read_report])
+        .invoke_handler(tauri::generate_handler![server, connect, install_collector, read_report, quit])
         .run(tauri::generate_context!())
         .expect("the widget couldn't start");
 }

@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Widget } from "./Widget";
+import { App } from "./App";
 import "./widget.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Widget />
+    <App />
   </StrictMode>,
 );

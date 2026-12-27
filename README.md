@@ -8,24 +8,30 @@ Shows the health of a Linux server in a desktop widget.
 
 ## Install the collector
 
-The server needs Python 3 and systemd. From this folder:
+The widget's setup can do this for you. To do it by hand, or to update the collector later, run this from this folder:
 
     scp -r collector USER@HOST:
     ssh -t USER@HOST sudo sh collector/install.sh
 
-It runs as a systemd service and installs `smartmontools` if it's missing. Run both commands again to update it. `sudo sh collector/install.sh --uninstall` removes it.
+The server needs Debian or Ubuntu, Python 3, systemd and `sudo`. The collector runs as a systemd service, as root because reading the disk's health needs it. This also installs `smartmontools` if it's missing. `sudo sh collector/install.sh --uninstall` removes it.
 
 ## Install the widget
 
-You need Node.js, [Rust](https://rustup.rs), [Tauri's system packages](https://v2.tauri.app/start/prerequisites/) and SSH access to the server without a password prompt. On Linux:
+There are no published downloads, so build the package on the computer that will use it. You need Node.js, [Rust](https://rustup.rs) and [Tauri's system packages](https://v2.tauri.app/start/prerequisites/).
 
-    desktop/install.sh USER@HOST
+    cd desktop
+    npm install
+    npm run tauri build
 
-Run it again to update the widget or change the server. `desktop/install.sh --uninstall` removes it.
+This makes a `.deb` and an AppImage on Linux, or a `.dmg` on macOS, in `src-tauri/target/release/bundle`. Install it, open Homelab Stats, and enter the server's address as `USER@HOST` or a name from `~/.ssh/config`. If the server has no collector, the setup asks before installing it with `sudo`. From then on, the widget starts at login.
 
-It works on GNOME and KDE, on Wayland and X11. Drag the widget to move it. On Wayland it runs through XWayland, because Wayland doesn't let an app place its own window. On GNOME, "Show desktop" hides it with the other windows.
+Drag the widget to move it. Right-click it to change the server or quit.
 
-On macOS there is no installer yet. Run it from the source, as below.
+It works on GNOME and KDE, on Wayland and X11. On Wayland it runs through XWayland, because Wayland doesn't let an app place its own window. On GNOME, "Show desktop" hides it with the other windows.
+
+### Access to the server
+
+The setup uses your password, or a key you already use, to add a new key to `~/.ssh/authorized_keys` on the server. The password is never saved. The server lets this key read the report and nothing else, so it can't open a shell. To take the access away, delete the line that ends in `homelab-stats`.
 
 ## Develop
 
@@ -35,7 +41,7 @@ On macOS there is no installer yet. Run it from the source, as below.
 
     cd desktop
     npm install
-    HOMELAB_HOST=USER@HOST npm run tauri dev
+    npm run tauri dev
 
 - `sensors.py` reads the machine, and `report.py` turns the readings into texts and levels.
-- `Widget.tsx` and `widget.css` hold the design, and `ssh.rs` reads the report.
+- `Widget.tsx` and `widget.css` hold the design, `Setup.tsx` is the setup screen, `ssh.rs` installs the key and reads the report, and `collector.rs` holds the copy of the collector that the setup installs.
