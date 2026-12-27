@@ -1,3 +1,4 @@
+mod collector;
 mod ssh;
 
 use serde_json::Value;
@@ -26,18 +27,28 @@ fn server(app: AppHandle) -> Result<Option<String>, String> {
 }
 
 /// Sets up the server, as USER@HOST or a name from ~/.ssh/config. The password is never saved.
+/// Returns false, and doesn't finish, if the server still needs the collector.
 #[tauri::command]
-async fn connect(app: AppHandle, window: WebviewWindow, host: String, password: String) -> Result<(), String> {
+async fn connect(app: AppHandle, window: WebviewWindow, host: String, password: String) -> Result<bool, String> {
     let files = Files::new(&app)?;
     ssh::create_key(&files.key).await?;
     ssh::install_key(&host, &password, &files.key).await?;
-    ssh::read_report(&host, &files.key).await?;
+    match ssh::read_report(&host, &files.key).await {
+        Err(error) if error == ssh::NO_COLLECTOR => return Ok(false),
+        result => result?,
+    };
     fs::write(&files.server, &host).map_err(|e| e.to_string())?;
 
     if !tauri::is_dev() {
         app.autolaunch().enable().map_err(|e| e.to_string())?;
     }
-    window.set_always_on_bottom(true).map_err(|e| e.to_string())
+    window.set_always_on_bottom(true).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+async fn install_collector(host: String, password: String) -> Result<(), String> {
+    ssh::install_collector(&host, &password).await
 }
 
 #[tauri::command]
@@ -88,7 +99,7 @@ fn main() {
                 let _ = window.app_handle().save_window_state(StateFlags::POSITION);
             }
         })
-        .invoke_handler(tauri::generate_handler![server, connect, read_report, quit])
+        .invoke_handler(tauri::generate_handler![server, connect, install_collector, read_report, quit])
         .run(tauri::generate_context!())
         .expect("the widget couldn't start");
 }

@@ -1,11 +1,16 @@
 //! Talks to the server through the system's own `ssh`, so ~/.ssh/config and
 //! Tailscale names work as they do in a terminal.
 
+use crate::collector;
 use std::{path::Path, process::Stdio, time::Duration};
 use tokio::{io::AsyncWriteExt, process::Command, time::timeout};
 
 const REPORT: &str = "cat /run/homelab-stats/report.json";
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// Installing the collector can include downloading smartmontools.
+const INSTALL_TIMEOUT: Duration = Duration::from_secs(300);
+/// The error of a server that accepts the key but has no report.
+pub const NO_COLLECTOR: &str = "The collector isn't running on the server";
 /// Holds the password for the moment that ssh asks this same program for it.
 pub const PASSWORD_VARIABLE: &str = "HOMELAB_STATS_PASSWORD";
 
@@ -21,7 +26,7 @@ const READ_OPTIONS: &[&str] = &[
     "ServerAliveCountMax=2",
 ];
 
-const INSTALL_OPTIONS: &[&str] = &[
+const SETUP_OPTIONS: &[&str] = &[
     "StrictHostKeyChecking=accept-new", // Trust a new server, but never one whose key changed.
     "NumberOfPasswordPrompts=1",
     "ControlPath=none",
@@ -34,11 +39,10 @@ pub async fn create_key(key: &Path) -> Result<(), String> {
     }
     let mut command = Command::new("ssh-keygen");
     command.args(["-q", "-t", "ed25519", "-N", "", "-C", "homelab-stats", "-f"]).arg(key);
-    run(command, "").await.map(drop)
+    run(command, "", TIMEOUT).await.map(drop)
 }
 
-/// Lets the key read the report, and do nothing else, on the server. Signs in with the
-/// password, or with the keys this computer already has if the password is empty.
+/// Lets the key read the report, and do nothing else, on the server.
 pub async fn install_key(host: &str, password: &str, key: &Path) -> Result<(), String> {
     let public = std::fs::read_to_string(key.with_extension("pub")).map_err(|e| e.to_string())?;
     let entry = format!("restrict,command=\"{REPORT}\" {}", public.trim());
@@ -54,7 +58,26 @@ echo '{entry}' >> authorized_keys
 "#
     );
 
-    let mut command = ssh(INSTALL_OPTIONS);
+    run_script(host, password, &script, TIMEOUT).await
+}
+
+pub async fn install_collector(host: &str, password: &str) -> Result<(), String> {
+    run_script(host, password, &collector::install_script(password), INSTALL_TIMEOUT).await
+}
+
+/// Asks for no command, because the server runs the one that belongs to the key.
+pub async fn read_report(host: &str, key: &Path) -> Result<Vec<u8>, String> {
+    let mut command = ssh(READ_OPTIONS);
+    command.arg("-i").arg(key).args(["--", host]);
+    run(command, "", TIMEOUT)
+        .await
+        .map_err(|error| if error.contains("report.json") { NO_COLLECTOR.into() } else { error })
+}
+
+/// Runs a script on the server as the person who owns it. Signs in with the password, or
+/// with the keys this computer already has if they are enough.
+async fn run_script(host: &str, password: &str, script: &str, limit: Duration) -> Result<(), String> {
+    let mut command = ssh(SETUP_OPTIONS);
     if password.is_empty() {
         command.args(["-o", "BatchMode=yes"]);
     } else {
@@ -65,20 +88,17 @@ echo '{entry}' >> authorized_keys
             .env(PASSWORD_VARIABLE, password);
     }
     command.args(["--", host, "sh"]);
-    run(command, &script).await.map(drop).map_err(|error| {
-        match (error.contains("Permission denied"), password.is_empty()) {
-            (true, true) => "The server needs your password".into(),
-            (true, false) => "The server didn't accept the password".into(),
-            _ => error,
+    run(command, script, limit).await.map(drop).map_err(|error| {
+        // The first comes from ssh, and the others from sudo.
+        let refused = ["Permission denied", "incorrect password", "no password was provided"];
+        if !refused.iter().any(|text| error.contains(text)) {
+            error
+        } else if password.is_empty() {
+            "The server needs your password".into()
+        } else {
+            "The server didn't accept the password".into()
         }
     })
-}
-
-/// Asks for no command, because the server runs the one that belongs to the key.
-pub async fn read_report(host: &str, key: &Path) -> Result<Vec<u8>, String> {
-    let mut command = ssh(READ_OPTIONS);
-    command.arg("-i").arg(key).args(["--", host]);
-    run(command, "").await
 }
 
 fn ssh(options: &[&str]) -> Command {
@@ -90,7 +110,7 @@ fn ssh(options: &[&str]) -> Command {
     command
 }
 
-async fn run(mut command: Command, input: &str) -> Result<Vec<u8>, String> {
+async fn run(mut command: Command, input: &str, limit: Duration) -> Result<Vec<u8>, String> {
     let work = async {
         let mut child = command
             .stdin(Stdio::piped())
@@ -102,7 +122,7 @@ async fn run(mut command: Command, input: &str) -> Result<Vec<u8>, String> {
         let _ = child.stdin.take().unwrap().write_all(input.as_bytes()).await;
         child.wait_with_output().await
     };
-    let output = timeout(TIMEOUT, work)
+    let output = timeout(limit, work)
         .await
         .map_err(|_| "The server took too long to answer")?
         .map_err(|error| format!("Couldn't run ssh: {error}"))?;
@@ -110,8 +130,5 @@ async fn run(mut command: Command, input: &str) -> Result<Vec<u8>, String> {
         return Ok(output.stdout);
     }
     let errors = String::from_utf8_lossy(&output.stderr);
-    if errors.contains("report.json") {
-        return Err("The collector isn't running on the server".into());
-    }
     Err(errors.lines().last().unwrap_or("ssh failed").into())
 }

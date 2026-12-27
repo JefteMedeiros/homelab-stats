@@ -8,50 +8,65 @@ interface Props {
   onCancel: () => void;
 }
 
-/** Asks for the password once, to give this widget a key that can only read the report. */
+/** Gives this widget a key that can only read the report, and installs the collector if it's missing. */
 export function Setup({ server, onConnect, onCancel }: Props) {
+  const [host, setHost] = useState(server);
+  const [password, setPassword] = useState("");
+  const [needsCollector, setNeedsCollector] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [connecting, setConnecting] = useState(false);
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const host = String(form.get("host")).trim();
-    setConnecting(true);
+    setBusy(true);
     setError(undefined);
     try {
-      await invoke("connect", { host, password: form.get("password") });
-      onConnect(host);
+      if (needsCollector) await invoke("install_collector", { host, password });
+      if (await invoke<boolean>("connect", { host, password })) return onConnect(host);
+      setNeedsCollector(true);
     } catch (error) {
       setError(String(error));
-      setConnecting(false);
     }
+    setBusy(false);
   }
+
+  const title = needsCollector ? "Install the collector?" : "Connect to your server";
+  const progress = needsCollector ? "Installing, this can take a minute…" : "Connecting…";
 
   return (
     <main className="widget" data-tauri-drag-region="deep">
-      <form className="setup" onSubmit={connect}>
+      <form className="setup" onSubmit={submit}>
         <strong role="status" title={error} data-error={error !== undefined}>
-          {connecting ? "Connecting…" : (error ?? "Connect to your server")}
+          {busy ? progress : (error ?? title)}
         </strong>
+        {needsCollector ? (
+          <p className="label">Adds a service that runs as root to read the sensors, and smartmontools if missing.</p>
+        ) : (
+          <input
+            aria-label="Server"
+            placeholder="user@server"
+            value={host}
+            onChange={(event) => setHost(event.target.value.trim())}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            required
+          />
+        )}
         <input
-          name="host"
-          aria-label="Server"
-          placeholder="user@server"
-          defaultValue={server}
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          autoFocus
-          required
+          type="password"
+          aria-label="Password"
+          placeholder={needsCollector ? "Password for sudo" : "Password, if you don't use a key"}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
         />
-        <input name="password" type="password" aria-label="Password" placeholder="Password, if you don't use a key" />
         <footer>
           <span className="label">The password isn't saved</span>
           <button type="button" onClick={onCancel}>
             Cancel
           </button>
-          <button disabled={connecting}>Connect</button>
+          <button disabled={busy}>{needsCollector ? "Install" : "Connect"}</button>
         </footer>
       </form>
     </main>
