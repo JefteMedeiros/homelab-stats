@@ -1,0 +1,120 @@
+/* Same measures as the Mac widget: 344 x 164, 18 of padding, corners of 27. */
+:root {
+  --label: rgb(255 255 255 / 0.7);
+  --unknown: rgb(255 255 255 / 0.55);
+  --normal: #30d158;
+  --warning: #ff9f0a;
+  --critical: #ff453a;
+
+  font-family: system-ui, sans-serif;
+  color: white;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.widget {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 344px;
+  height: 164px;
+  padding: 18px;
+  border-radius: 27px;
+  background: rgb(0 0 0 / 0.6);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.label {
+  color: var(--label);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+[data-level="unknown"] { --level: var(--unknown); }
+[data-level="normal"] { --level: var(--normal); }
+[data-level="warning"] { --level: var(--warning); }
+[data-level="critical"] { --level: var(--critical); }
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+header .label { margin-left: auto; }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--level);
+}
+
+.gauges {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 -3px; /* Half of the stroke, so the rings' centre lines meet the padding. */
+}
+
+[data-online="false"] .gauges { opacity: 0.4; }
+
+figure {
+  position: relative;
+  width: 60px;
+  margin: 0;
+  text-align: center;
+}
+
+svg { display: block; }
+
+circle {
+  fill: none;
+  stroke-width: 6;
+}
+
+.track { stroke: rgb(255 255 255 / 0.12); }
+
+.value {
+  stroke: var(--level);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dasharray 0.4s ease-out;
+}
+
+.reading {
+  position: absolute;
+  inset: 0 0 auto;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 60px;
+}
+
+figcaption { margin-top: 1px; }
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fact[data-level="warning"],
+.fact[data-level="critical"] { color: var(--level); }

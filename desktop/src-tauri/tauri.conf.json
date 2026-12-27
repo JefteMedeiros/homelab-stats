@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Homelab Stats",
+  "identifier": "local.homelab-stats",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" },
+    "windows": [
+      {
+        "title": "Homelab Stats",
+        "width": 344,
+        "height": 164,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnBottom": true,
+        "visibleOnAllWorkspaces": true,
+        "skipTaskbar": true
+      }
+    ]
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}
