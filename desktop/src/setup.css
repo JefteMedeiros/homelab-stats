@@ -1,0 +1,49 @@
+.setup {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.setup input,
+.setup button {
+  box-sizing: border-box;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.12);
+  color: inherit;
+  font: inherit;
+}
+
+.setup input { padding: 0 9px; }
+
+.setup input::placeholder { color: var(--unknown); }
+
+.setup :focus-visible { outline: 2px solid rgb(255 255 255 / 0.5); }
+
+.setup footer {
+  align-items: center;
+  gap: 6px;
+}
+
+.setup p { margin: 0; }
+
+.setup footer .label { flex: 1; }
+
+.setup [role="status"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setup [data-error="true"] { color: var(--warning); }
+
+.setup button { padding: 0 11px; }
+
+.setup button:last-child {
+  background: white;
+  color: black;
+}
+
+.setup button:disabled { opacity: 0.5; }
