@@ -1,5 +1,6 @@
 mod collector;
 mod desktop;
+mod outline;
 mod ssh;
 
 use serde_json::Value;
@@ -65,6 +66,16 @@ fn apple_widgets() -> Vec<desktop::Frame> {
     desktop::apple_widgets()
 }
 
+#[tauri::command]
+fn show_outline(window: WebviewWindow, x: f64, y: f64) {
+    outline::show(&window, x, y);
+}
+
+#[tauri::command]
+fn hide_outline() {
+    outline::hide();
+}
+
 /// Called after every move, because logging out ends the widget without notice.
 #[tauri::command]
 fn save_position(app: AppHandle) -> Result<(), String> {
@@ -92,27 +103,18 @@ fn main() {
     }
 
     tauri::Builder::default()
-        .plugin(
-            tauri_plugin_window_state::Builder::new()
-                .with_state_flags(StateFlags::POSITION)
-                .with_denylist(&["outline"])
-                .build(),
-        )
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::POSITION).build())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .setup(|app| {
             // Keeps the widget out of the Dock.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-            let outline = app.get_webview_window("outline").unwrap();
+            outline::create();
+
+            // The window starts hidden, because some desktops add a title bar to one that is
+            // visible before Tauri removes it.
             let main = app.get_webview_window("main").unwrap();
-
-            // The windows start hidden, because some desktops add a title bar to one that is
-            // visible before Tauri removes it. The outline goes first, to end up under the widget.
-            outline.show()?;
-            outline.set_ignore_cursor_events(true)?;
-            desktop::settle(&outline)?;
-
             main.show()?;
             // The setup is a normal window, so that it opens above the others.
             if Files::new(app.handle())?.server.exists() {
@@ -120,7 +122,17 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![server, connect, install_collector, read_report, apple_widgets, save_position, quit])
+        .invoke_handler(tauri::generate_handler![
+            server,
+            connect,
+            install_collector,
+            read_report,
+            apple_widgets,
+            show_outline,
+            hide_outline,
+            save_position,
+            quit
+        ])
         .run(tauri::generate_context!())
         .expect("the widget couldn't start");
 }

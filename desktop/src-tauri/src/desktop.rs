@@ -1,4 +1,4 @@
-//! Puts windows on the desktop, below the other apps, and finds Apple's widgets there.
+//! Puts the widget on the desktop, below the other apps, and finds Apple's widgets there.
 
 use serde::Serialize;
 
@@ -22,7 +22,7 @@ pub fn apple_widgets() -> Vec<Frame> {
 }
 
 #[cfg(target_os = "macos")]
-pub use macos::{apple_widgets, settle};
+pub use macos::{apple_widgets, place_above_icons, settle};
 
 #[cfg(target_os = "macos")]
 mod macos {
@@ -45,14 +45,7 @@ mod macos {
             // SAFETY: Tauri returns the window's NSWindow, and this is the main thread.
             let window: &NSWindow = unsafe { &*pointer.cast() };
 
-            // Just above the desktop icons, where it can take clicks, and below every app window.
-            let icons = CGWindowLevelForKey(CGWindowLevelKey::DesktopIconWindowLevelKey);
-            window.setLevel(icons as isize + 1);
-            window.setCollectionBehavior(
-                NSWindowCollectionBehavior::CanJoinAllSpaces
-                    | NSWindowCollectionBehavior::Stationary
-                    | NSWindowCollectionBehavior::IgnoresCycle,
-            );
+            place_above_icons(window);
 
             // Glass draws a dark line around its shape, which Apple's widgets don't have.
             if let Some(view) = window.contentView() {
@@ -63,6 +56,17 @@ mod macos {
                 }
             }
         })
+    }
+
+    /// Just above the desktop icons, where it can take clicks, and below every app window.
+    pub fn place_above_icons(window: &NSWindow) {
+        let icons = CGWindowLevelForKey(CGWindowLevelKey::DesktopIconWindowLevelKey);
+        window.setLevel(icons as isize + 1);
+        window.setCollectionBehavior(
+            NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::Stationary
+                | NSWindowCollectionBehavior::IgnoresCycle,
+        );
     }
 
     /// There is no API for Apple's widgets, so this looks for Notification Center windows

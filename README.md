@@ -45,4 +45,4 @@ The setup uses your password, or a key you already use, to add a new key to `~/.
 
 - `sensors.py` reads the machine, and `report.py` turns the readings into texts and levels.
 - `Widget.tsx` and `widget.css` hold the design, `Setup.tsx` is the setup screen,
-  `drag.ts` and `grid.ts` move the widget, `desktop.rs` keeps it on the desktop and finds Apple's widgets, `ssh.rs` installs the key and reads the report, and `collector.rs` holds the copy of the collector that the setup installs.
+  `drag.ts` and `grid.ts` move the widget, `desktop.rs` keeps it on the desktop and finds Apple's widgets, `outline.rs` shows where it will land, `ssh.rs` installs the key and reads the report, and `collector.rs` holds the copy of the collector that the setup installs.

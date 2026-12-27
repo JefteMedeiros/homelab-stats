@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { emitTo } from "@tauri-apps/api/event";
-import { availableMonitors, getCurrentWindow, LogicalPosition, type Monitor, Window } from "@tauri-apps/api/window";
+import { availableMonitors, getCurrentWindow, LogicalPosition, type Monitor } from "@tauri-apps/api/window";
 import type { PointerEvent } from "react";
 import { type Frame, type Point, snap } from "./grid";
 
@@ -34,7 +33,7 @@ export async function startDrag(event: PointerEvent<HTMLElement>) {
     { once: true },
   );
 
-  const [outline, findSpot] = await Promise.all([Window.getByLabel("outline"), spotFinder()]);
+  const findSpot = await spotFinder();
   let position: Point | undefined;
   let spot: Point | undefined;
   // One move at a time, always to the newest position, so that a slow one can't pile up others.
@@ -47,13 +46,12 @@ export async function startDrag(event: PointerEvent<HTMLElement>) {
     target = undefined;
     await moveTo(position);
     spot = findSpot(position);
-    if (spot) await outline?.setPosition(new LogicalPosition(spot.x, spot.y));
-    await emitTo("outline", "outline", spot !== undefined);
+    await (spot ? invoke("show_outline", { ...spot }) : invoke("hide_outline"));
   }
 
   if (!position) return;
   if (spot) await glide(position, spot);
-  await emitTo("outline", "outline", false);
+  await invoke("hide_outline");
   await invoke("save_position");
 }
 
