@@ -1,4 +1,4 @@
-/* Same measures as the Mac widget: 344 x 164, 18 of padding, corners of 27. */
+/* Same measures as Apple's medium widget: 344 x 164, 18 of padding, corners of 27. */
 :root {
   --label: rgb(255 255 255 / 0.7);
   --unknown: rgb(255 255 255 / 0.55);

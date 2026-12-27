@@ -3,8 +3,7 @@
 Shows the health of a Linux server in a desktop widget.
 
 - **`collector/`** is a small collector that runs on the server. It reads the sensors every 5 seconds and decides what is normal, a warning or critical.
-- **`mac/`** is the macOS widget. It only reads the collector's report over SSH and draws it.
-- **`desktop/`** is a trial of the same widget in Tauri and React, for Linux.
+- **`desktop/`** is the widget for Linux and macOS, made with Tauri and React. It only reads the collector's report over SSH and draws it.
 - **[`docs/report.md`](docs/report.md)** describes the report, for building a widget on another platform.
 
 ## Install the collector
@@ -16,23 +15,17 @@ The server needs Python 3 and systemd. From this folder:
 
 It runs as a systemd service and installs `smartmontools` if it's missing. Run both commands again to update it. `sudo sh collector/install.sh --uninstall` removes it.
 
-## Install the Mac widget
+## Install the widget
 
-You need macOS 26 or later, Apple's compiler (Xcode or `xcode-select --install`) and SSH access to the server without a password prompt.
+You need Node.js, [Rust](https://rustup.rs), [Tauri's system packages](https://v2.tauri.app/start/prerequisites/) and SSH access to the server without a password prompt. On Linux:
 
-    mac/install.sh USER@HOST
+    desktop/install.sh USER@HOST
 
-Run it again to update the widget or change the server. `mac/install.sh --uninstall` removes it.
+Run it again to update the widget or change the server. `desktop/install.sh --uninstall` removes it.
 
-Drag the widget to move it. An outline shows where it will land, on the same grid as Apple's widgets. Right-click for its status, refresh and quit.
+It works on GNOME and KDE, on Wayland and X11. Drag the widget to move it. On Wayland it runs through XWayland, because Wayland doesn't let an app place its own window. On GNOME, "Show desktop" hides it with the other windows.
 
-## Try the Tauri widget
-
-You need Node.js, [Rust](https://rustup.rs) and, on Linux, [Tauri's system packages](https://v2.tauri.app/start/prerequisites/#linux). It runs on macOS too, to compare the two.
-
-    cd desktop
-    npm install
-    HOMELAB_HOST=USER@HOST npm run tauri dev
+On macOS there is no installer yet. Run it from the source, as below.
 
 ## Develop
 
@@ -40,5 +33,9 @@ You need Node.js, [Rust](https://rustup.rs) and, on Linux, [Tauri's system packa
     python3 -m unittest
     python3 -m homelab_stats    # prints one report from this machine
 
+    cd desktop
+    npm install
+    HOMELAB_HOST=USER@HOST npm run tauri dev
+
 - `sensors.py` reads the machine, and `report.py` turns the readings into texts and levels.
-- On the Mac, `WidgetView.swift` holds the design, `WidgetHostingView.swift` the dragging, and `WidgetGrid.swift` with `AppleWidgets.swift` find the free spot next to Apple's widgets.
+- `Widget.tsx` and `widget.css` hold the design, and `ssh.rs` reads the report.
