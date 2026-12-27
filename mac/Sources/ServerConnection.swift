@@ -1,18 +1,15 @@
 import Foundation
 
-/// Runs collect.py on the server through the Mac's own `ssh`, so it uses the
+/// Reads the report from the server through the Mac's own `ssh`, so it uses the
 /// keys, the ~/.ssh/config and the Tailscale names that already work in Terminal.
 struct ServerConnection {
-    struct Failure: LocalizedError {
-        let errorDescription: String?
-    }
+    private static let reportPath = "/run/homelab-stats/report.json"
 
     let host: String
-    let script: URL
     var ssh = URL(fileURLWithPath: "/usr/bin/ssh")
     var timeout: TimeInterval = 20
 
-    func fetch() async throws -> Health {
+    func fetch() async throws -> Report {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 continuation.resume(with: Result { try fetchBlocking() })
@@ -41,17 +38,17 @@ struct ServerConnection {
         try? process.run()
     }
 
-    private func fetchBlocking() throws -> Health {
+    private func fetchBlocking() throws -> Report {
         let process = Process()
         let output = Pipe(), errors = Pipe()
         process.executableURL = ssh
-        process.arguments = ["-T"] + options + ["--", host, "python3 -"]
-        process.standardInput = try FileHandle(forReadingFrom: script)
+        process.arguments = ["-T"] + options + ["--", host, "cat \(Self.reportPath)"]
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = errors
         try process.run()
 
-        // ssh notices a dead connection, but not a script stuck on something like a failing disk.
+        // ssh notices a dead connection, but not a server too stuck to answer, such as on a failing disk.
         let deadline = Date().addingTimeInterval(timeout)
         let watchdog = DispatchWorkItem {
             process.terminate()
@@ -75,8 +72,8 @@ struct ServerConnection {
             throw Failure(errorDescription: lastLine ?? "ssh stopped with status \(process.terminationStatus)")
         }
         do {
-            return try Health.decode(data)
-        } catch {
+            return try Report.decode(data)
+        } catch is DecodingError {
             throw Failure(errorDescription: "The server sent a report this widget can't read")
         }
     }

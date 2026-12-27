@@ -1,0 +1,22 @@
+[Unit]
+Description=Collect server health for the homelab widgets
+After=docker.service
+
+[Service]
+# Root, because smartctl needs it. The settings below take away everything else.
+ExecStart=/usr/bin/python3 -B -m homelab_stats /run/homelab-stats/report.json
+WorkingDirectory=/usr/local/lib/homelab-stats
+RuntimeDirectory=homelab-stats
+Environment=LC_ALL=C.UTF-8
+Restart=always
+RestartSec=5
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_RAWIO
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

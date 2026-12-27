@@ -28,17 +28,18 @@ SDK=$(xcrun --sdk macosx --show-sdk-version 2>/dev/null) || fail "install Apple'
 (( ${SDK%%.*} >= 26 )) || fail "the compiler is too old (macOS $SDK SDK). Update the Command Line Tools in System Settings > General > Software Update"
 
 echo "Checking the server..."
-ssh -o BatchMode=yes -o ConnectTimeout=10 -- "$HOST" "python3 -" < server/collect.py > /dev/null \
-    || fail "couldn't read $HOST without a password. Check that this works: ssh -o BatchMode=yes $HOST true"
+ssh -o BatchMode=yes -o ConnectTimeout=10 -- "$HOST" true \
+    || fail "couldn't sign in to $HOST without a password"
+ssh -o BatchMode=yes -- "$HOST" test -r /run/homelab-stats/report.json \
+    || fail "the collector isn't running on $HOST. Install it first, as the README explains"
 
 echo "Building..."
 BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
 NEW="$BUILD/Homelab Widget.app"
-mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources"
+mkdir -p "$NEW/Contents/MacOS"
 xcrun --sdk macosx swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
     Sources/*.swift -o "$NEW/Contents/MacOS/HomelabWidget"
-cp server/collect.py "$NEW/Contents/Resources/"
 cat > "$NEW/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -47,7 +48,7 @@ cat > "$NEW/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>Homelab Widget</string>
     <key>CFBundleExecutable</key><string>HomelabWidget</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>CFBundleShortVersionString</key><string>0.2</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
 </dict></plist>
