@@ -28,5 +28,13 @@
       }
     ]
   },
-  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage", "dmg"],
+    "category": "Utility",
+    "shortDescription": "Shows the health of a Linux server",
+    "icon": ["icons/icon.png", "icons/icon.icns"],
+    "linux": { "deb": { "depends": ["openssh-client"] } },
+    "macOS": { "signingIdentity": "-" }
+  }
 }
