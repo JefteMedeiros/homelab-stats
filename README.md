@@ -1,23 +1,35 @@
-# Homelab Widget
+# Homelab Stats
 
-A macOS desktop widget (macOS 26 or later) that shows the health of a Linux server over SSH, every 5 seconds.
+Shows the health of a Linux server in a desktop widget.
 
-## Install
+- **`collector/`** is a small collector that runs on the server. It reads the sensors every 5 seconds and decides what is normal, a warning or critical.
+- **`mac/`** is the macOS widget. It only reads the collector's report over SSH and draws it.
+- **[`docs/report.md`](docs/report.md)** describes the report, for building a widget on another platform.
 
-You need Apple's compiler (Xcode or `xcode-select --install`) and SSH access to the server without a password prompt.
+## Install the collector
 
-    ./install.sh USER@HOST
+The server needs Python 3 and systemd. From this folder:
 
-Run it again to update the widget or change the server. `./install.sh --uninstall` removes it.
+    scp -r collector USER@HOST:
+    ssh -t USER@HOST sudo sh collector/install.sh
 
-For disk health, copy `server/setup-disk-health.sh` to the server and run it once with `sudo`. It installs `smartmontools` and an hourly timer.
+It runs as a systemd service and installs `smartmontools` if it's missing. Run both commands again to update it. `sudo sh collector/install.sh --uninstall` removes it.
+
+## Install the Mac widget
+
+You need macOS 26 or later, Apple's compiler (Xcode or `xcode-select --install`) and SSH access to the server without a password prompt.
+
+    mac/install.sh USER@HOST
+
+Run it again to update the widget or change the server. `mac/install.sh --uninstall` removes it.
 
 Drag the widget to move it. An outline shows where it will land, on the same grid as Apple's widgets. Right-click for its status, refresh and quit.
 
-## How it works
+## Develop
 
-- `server/collect.py` is sent over SSH and run on each reading, so nothing is installed on the server for it. It only reads.
-- `Sources/ServerConnection.swift` runs `ssh` and `HealthMonitor.swift` repeats it.
-- `Sources/Health.swift` is the report. `HealthSummary.swift` turns it into what the widget shows, including when a value goes orange or red.
-- `Sources/WidgetView.swift` holds the design. Sizes are in `Frame`, at the top.
-- `Sources/WidgetHostingView.swift` handles dragging. `WidgetGrid.swift` finds the free spot next to Apple's widgets, which `AppleWidgets.swift` locates.
+    cd collector
+    python3 -m unittest
+    python3 -m homelab_stats    # prints one report from this machine
+
+- `sensors.py` reads the machine, and `report.py` turns the readings into texts and levels.
+- On the Mac, `WidgetView.swift` holds the design, `WidgetHostingView.swift` the dragging, and `WidgetGrid.swift` with `AppleWidgets.swift` find the free spot next to Apple's widgets.
