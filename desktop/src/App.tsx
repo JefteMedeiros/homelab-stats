@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { type MouseEvent, useEffect, useState } from "react";
+import { snapToGrid } from "./drag";
 import { Setup } from "./Setup";
 import { Widget } from "./Widget";
 
@@ -31,6 +32,7 @@ export function App() {
         onConnect={(host) => {
           setServer(host);
           setChanging(false);
+          if (!server) snapToGrid();
         }}
         onCancel={() => (server ? setChanging(false) : invoke("quit"))}
       />
