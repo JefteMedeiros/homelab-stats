@@ -6,13 +6,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: DesktopPanel!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let host = UserDefaults.standard.string(forKey: "host"),
-              let script = Bundle.main.url(forResource: "collect", withExtension: "py") else {
+        guard let host = UserDefaults.standard.string(forKey: "host") else {
             NSLog("Homelab Widget isn't set up. Run install.sh again.")
             NSApp.terminate(nil)
             return
         }
-        monitor = HealthMonitor(connection: ServerConnection(host: host, script: script))
+        monitor = HealthMonitor(connection: ServerConnection(host: host))
         showWidget()
         monitor.start()
         NSWorkspace.shared.notificationCenter.addObserver(

@@ -31,12 +31,12 @@ struct WidgetView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(monitor.isOnline ? (monitor.health?.level ?? .unknown).color : Color.secondary)
+                .fill(monitor.isOnline ? (monitor.report?.level ?? .unknown).color : Color.secondary)
                 .frame(width: 8, height: 8)
             Text(monitor.name)
                 .font(.system(size: 13, weight: .semibold))
             Spacer()
-            Text(monitor.isOnline ? (monitor.health?.uptime ?? "") : "Offline")
+            Text(monitor.isOnline ? (monitor.report?.uptime ?? "") : "Offline")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.label)
         }
@@ -45,10 +45,10 @@ struct WidgetView: View {
 
     private var rings: some View {
         HStack(spacing: 0) {
-            let metrics = monitor.health?.metrics ?? Metric.placeholders
-            ForEach(metrics) { metric in
-                if metric.id != metrics.first?.id { Spacer(minLength: 0) }
-                RingView(metric: metric)
+            let gauges = monitor.report?.gauges ?? Report.Gauge.placeholders
+            ForEach(gauges) { gauge in
+                if gauge.id != gauges.first?.id { Spacer(minLength: 0) }
+                RingView(gauge: gauge)
             }
         }
         .opacity(monitor.isOnline ? 1 : 0.4)
@@ -56,7 +56,7 @@ struct WidgetView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if monitor.isOnline, let facts = monitor.health?.facts {
+        if monitor.isOnline, let facts = monitor.report?.facts {
             HStack(spacing: 0) {
                 ForEach(facts) { fact in
                     if fact.id != facts.first?.id { Spacer(minLength: 0) }
@@ -79,7 +79,7 @@ struct WidgetView: View {
 }
 
 private struct RingView: View {
-    let metric: Metric
+    let gauge: Report.Gauge
 
     var body: some View {
         VStack(spacing: 4) {
@@ -87,27 +87,27 @@ private struct RingView: View {
                 Circle()
                     .stroke(Color.primary.opacity(0.12), lineWidth: 6)
                 Circle()
-                    .trim(from: 0, to: metric.fraction)
-                    .stroke(metric.level.color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .trim(from: 0, to: gauge.fraction)
+                    .stroke(gauge.level.color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.4), value: metric.fraction)
-                Text(metric.text)
+                    .animation(.easeOut(duration: 0.4), value: gauge.fraction)
+                Text(gauge.text)
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .monospacedDigit()
             }
             .frame(width: 54, height: 54)
-            Text(metric.id)
+            Text(gauge.label)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.label)
         }
-        .help(metric.detail)
+        .help(gauge.detail)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(metric.id): \(metric.text). \(metric.detail)")
+        .accessibilityLabel("\(gauge.label): \(gauge.text). \(gauge.detail)")
     }
 }
 
 private struct FactView: View {
-    let fact: Fact
+    let fact: Report.Fact
 
     var body: some View {
         HStack(spacing: 4) {
@@ -116,7 +116,7 @@ private struct FactView: View {
         }
         .font(.system(size: 11, weight: .medium))
         .lineLimit(1)
-        .foregroundStyle(fact.level > .normal ? fact.level.color : .label)
+        .foregroundStyle(fact.level.isAlert ? fact.level.color : .label)
         .help(fact.detail)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fact.detail)
@@ -130,9 +130,24 @@ struct LandingOutline: View {
     }
 }
 
-private extension Metric {
+private extension Report.Gauge {
     static let placeholders = ["Temp", "CPU", "Memory", "Storage"].map {
-        Metric($0, value: nil, unit: "", warning: 0, critical: 0, detail: "Waiting for the server")
+        Report.Gauge(id: $0, label: $0, text: "–", fraction: 0, level: .unknown, detail: "Waiting for the server")
+    }
+}
+
+private extension Report.Fact {
+    var symbol: String {
+        switch icon {
+        case "container": return "shippingbox"
+        case "disk": return "internaldrive"
+        case "plug": return "powerplug"
+        case "battery": return "battery.50percent"
+        case "ethernet": return "cable.connector"
+        case "wifi": return "wifi"
+        case "network": return "network"
+        default: return "circle"
+        }
     }
 }
 
@@ -141,7 +156,9 @@ private extension Color {
     static let label = Color.primary.opacity(0.7)
 }
 
-private extension Level {
+private extension Report.Level {
+    var isAlert: Bool { self == .warning || self == .critical }
+
     var color: Color {
         switch self {
         case .unknown: return .secondary
@@ -150,4 +167,13 @@ private extension Level {
         case .critical: return .red
         }
     }
+}
+
+/// "just now", "5 min ago", "3 h ago", "2 d ago".
+private func timeAgo(_ date: Date) -> String {
+    let minutes = Int(Date().timeIntervalSince(date)) / 60
+    if minutes < 1 { return "just now" }
+    if minutes < 60 { return "\(minutes) min ago" }
+    if minutes < 24 * 60 { return "\(minutes / 60) h ago" }
+    return "\(minutes / (24 * 60)) d ago"
 }
