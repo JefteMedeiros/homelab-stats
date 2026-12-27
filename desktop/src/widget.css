@@ -34,6 +34,13 @@ body {
   line-height: 16px;
 }
 
+.outline {
+  box-sizing: border-box;
+  height: 164px;
+  border: 2px solid rgb(255 255 255 / 0.8);
+  border-radius: 27px;
+}
+
 .label {
   color: var(--label);
   font-size: 11px;

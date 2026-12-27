@@ -13,6 +13,25 @@
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" },
     "windows": [
       {
+        "label": "outline",
+        "title": "Homelab Stats outline",
+        "width": 344,
+        "height": 164,
+        "minWidth": 344,
+        "minHeight": 164,
+        "maxWidth": 344,
+        "maxHeight": 164,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "visibleOnAllWorkspaces": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "focusable": false
+      },
+      {
+        "label": "main",
         "title": "Homelab Stats",
         "width": 344,
         "height": 164,
@@ -20,11 +39,13 @@
         "minHeight": 164,
         "maxWidth": 344,
         "maxHeight": 164,
+        "visible": false,
         "decorations": false,
         "transparent": true,
         "shadow": false,
         "visibleOnAllWorkspaces": true,
-        "skipTaskbar": true
+        "skipTaskbar": true,
+        "acceptFirstMouse": true
       }
     ]
   },

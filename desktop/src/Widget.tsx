@@ -10,6 +10,7 @@ import {
   Wifi,
 } from "lucide-react";
 import type { Fact, Gauge } from "./report";
+import { startDrag } from "./drag";
 import { useReport } from "./useReport";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -35,7 +36,7 @@ export function Widget() {
   const { report, lastSeen, error, online } = useReport();
 
   return (
-    <main className="widget" data-online={online} data-tauri-drag-region="deep">
+    <main className="widget" data-online={online} onPointerDown={startDrag}>
       <header>
         <span className="dot" data-level={online ? report?.level : "unknown"} />
         <strong>{report?.hostname ?? "Homelab"}</strong>

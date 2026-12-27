@@ -1,9 +1,10 @@
 mod collector;
+mod desktop;
 mod ssh;
 
 use serde_json::Value;
 use std::{fs, path::PathBuf};
-use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -42,7 +43,7 @@ async fn connect(app: AppHandle, window: WebviewWindow, host: String, password: 
     if !tauri::is_dev() {
         app.autolaunch().enable().map_err(|e| e.to_string())?;
     }
-    window.set_always_on_bottom(true).map_err(|e| e.to_string())?;
+    desktop::settle(&window).map_err(|e| e.to_string())?;
     Ok(true)
 }
 
@@ -57,6 +58,17 @@ async fn read_report(app: AppHandle) -> Result<Value, String> {
     let host = fs::read_to_string(&files.server).map_err(|e| e.to_string())?;
     let output = ssh::read_report(&host, &files.key).await?;
     serde_json::from_slice(&output).map_err(|_| "The server sent a report this widget can't read".into())
+}
+
+#[tauri::command]
+fn apple_widgets() -> Vec<desktop::Frame> {
+    desktop::apple_widgets()
+}
+
+/// Called after every move, because logging out ends the widget without notice.
+#[tauri::command]
+fn save_position(app: AppHandle) -> Result<(), String> {
+    app.save_window_state(StateFlags::POSITION).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -80,26 +92,35 @@ fn main() {
     }
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::POSITION).build())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::POSITION)
+                .with_denylist(&["outline"])
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .setup(|app| {
             // Keeps the widget out of the Dock.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-            // The setup is a normal window, so that it opens above the others. Tauri ignores alwaysOnBottom
-            // in its config file, because it then applies alwaysOnTop.
-            let is_set_up = Files::new(app.handle())?.server.exists();
-            app.get_webview_window("main").unwrap().set_always_on_bottom(is_set_up)?;
+            let outline = app.get_webview_window("outline").unwrap();
+            let main = app.get_webview_window("main").unwrap();
+
+            // The windows start hidden, because some desktops add a title bar to one that is
+            // visible before Tauri removes it. The outline goes first, to end up under the widget.
+            outline.show()?;
+            outline.set_ignore_cursor_events(true)?;
+            desktop::settle(&outline)?;
+
+            main.show()?;
+            // The setup is a normal window, so that it opens above the others.
+            if Files::new(app.handle())?.server.exists() {
+                desktop::settle(&main)?;
+            }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            // Logging out ends the widget without notice, so the position can't wait for the exit.
-            if let WindowEvent::Moved(_) = event {
-                let _ = window.app_handle().save_window_state(StateFlags::POSITION);
-            }
-        })
-        .invoke_handler(tauri::generate_handler![server, connect, install_collector, read_report, quit])
+        .invoke_handler(tauri::generate_handler![server, connect, install_collector, read_report, apple_widgets, save_position, quit])
         .run(tauri::generate_context!())
         .expect("the widget couldn't start");
 }
