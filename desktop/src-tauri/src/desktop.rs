@@ -36,6 +36,8 @@ mod macos {
     use objc2_foundation::ns_string;
     use tauri::WebviewWindow;
 
+    const CORNER_RADIUS: f64 = 27.0;
+
     pub fn settle(window: &WebviewWindow) -> tauri::Result<()> {
         let widget = window.clone();
         window.run_on_main_thread(move || {
@@ -51,6 +53,15 @@ mod macos {
                     | NSWindowCollectionBehavior::Stationary
                     | NSWindowCollectionBehavior::IgnoresCycle,
             );
+
+            // Glass draws a dark line around its shape, which Apple's widgets don't have.
+            if let Some(view) = window.contentView() {
+                view.setWantsLayer(true);
+                if let Some(layer) = view.layer() {
+                    layer.setCornerRadius(CORNER_RADIUS);
+                    layer.setMasksToBounds(true);
+                }
+            }
         })
     }
 

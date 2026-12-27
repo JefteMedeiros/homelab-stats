@@ -45,7 +45,9 @@
         "shadow": false,
         "visibleOnAllWorkspaces": true,
         "skipTaskbar": true,
-        "acceptFirstMouse": true
+        "acceptFirstMouse": true,
+        "theme": "Dark",
+        "windowEffects": { "effects": ["liquidGlassClear"], "radius": 27 }
       }
     ]
   },
